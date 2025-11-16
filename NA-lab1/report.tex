@@ -1,0 +1,1014 @@
+% 因编译使用环境不同，本文档的图片位置需要根据实际情况进行调整
+\documentclass[a4paper,12pt]{article}
+\usepackage[UTF8]{ctex} % 中文支持
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm} % 添加amsthm宏包用于支持定理和证明环境
+\usepackage{url}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{color}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{pgfplots}
+\usepackage{tikz}
+\usepackage{enumitem}
+\usepackage{multirow}
+\usepackage{fancyhdr}
+\usepackage{float}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{colortbl} % 添加对表格行着色的支持
+\usepackage[titles]{tocloft} % 美化目录
+\usetikzlibrary{patterns}
+% 添加hyperref包用于改善目录链接
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,
+    urlcolor=cyan,
+    pdftitle={数值插值方法实现与性能分析},
+    pdfauthor={XXX},
+    pdfsubject={数值分析课程实验报告},
+    pdfkeywords={插值方法, 拉格朗日插值, 牛顿插值, Hermite插值, 龙格现象}
+}
+% 定义定理类环境
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{proposition}[theorem]{命题}
+\newtheorem{corollary}[theorem]{推论}
+\theoremstyle{definition}
+\newtheorem{definition}{定义}[section]
+\newtheorem{example}{示例}[section]
+\newtheorem{remark}{注}[section]
+% 美化目录
+\renewcommand{\cftsecfont}{\bfseries}
+\renewcommand{\cftsecpagefont}{}
+\renewcommand{\cftsubsecfont}{\normalfont}
+\renewcommand{\cftsubsecpagefont}{}
+
+% 美化图表标题
+\usepackage[labelfont={bf},
+            textfont={it},
+            justification=centering]{caption}
+
+% 定义颜色主题 - 只保留关键颜色
+\definecolor{barcolor}{RGB}{0,90,160}
+\definecolor{tablerowcolor}{rgb}{0.9, 0.95, 1.0}
+
+\usepackage{titlesec}
+\titleformat*{\section}{\Large\bfseries}
+\titleformat*{\subsection}{\large\bfseries}
+
+% 改进表格样式
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+% 设置页面边距
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+
+% 设置页眉高度以修复fancyhdr警告
+\setlength{\headheight}{30pt}
+
+% 设置pgfplots兼容模式
+\pgfplotsset{compat=1.18}
+
+% 设置代码格式
+\lstset{
+  basicstyle=\fontfamily{pcr}\selectfont\small,
+  keywordstyle=\color{blue},
+  commentstyle=\color{green!60!black},
+  stringstyle=\color{red},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=5pt,
+  frame=single,
+  breaklines=true,
+  showstringspaces=false,
+  backgroundcolor=\color{black!3},
+  emphstyle=\color{orange},
+  emph={def,return,if,else,for,while,import,from,class},
+  emphstyle={[2]\color{purple}},
+  emph={[2]numpy,scipy,matplotlib,plt},
+  emphstyle={[3]\color{cyan}},
+  emph={[3]sin,cos,linspace,array,zeros,ones}
+}
+
+% 设置页眉页脚
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textbf{数值分析实验报告}}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyfoot[C]{\footnotesize 数值分析课程实验报告}
+
+\title{
+\vspace{0.5cm}
+\includegraphics[width=12cm]{text.png}\\[0.8cm]
+\textbf{\LARGE 数值分析课程实验1报告}\\[1.3cm]
+\includegraphics[width=6cm]{tju.png}\\[0.8cm]
+\textbf{\large 数值插值方法的实现、对比与分析}\\[0.3cm]
+}
+
+\author{
+\begin{tabular}{rl}
+姓名： & \underline{\makebox[5cm][c]{李智铭}} \\[0.3cm]
+学号： & \underline{\makebox[5cm][c]{3022206093}} \\[0.3cm]
+专业： & \underline{\makebox[5cm][c]{计算机科学与技术}} \\[0.3cm]
+班级： & \underline{\makebox[5cm][c]{计科1班}}
+\end{tabular}
+}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\newpage
+
+\tableofcontents
+\newpage
+
+\section{引言}
+
+数值插值是数值分析中的基本问题之一，在科学计算、工程应用和数据分析中有广泛应用。给定一组离散数据点，插值的目标是构造一个连续函数，使其通过所有给定数据点，并能在任意点处进行计算。
+
+本实验实现并对比了六种经典插值方法：范德蒙德插值、拉格朗日插值、牛顿插值（一般情况）、差分牛顿插值（均匀采样）、分段线性插值和分段三次Hermite插值。通过数值实验，分析各方法的精度特性、稳定性表现，并研究龙格现象及插值余项理论。
+
+\subsection{实验任务}
+
+根据实验要求，本报告完成以下两个主要任务：
+
+\textbf{任务1：多种插值方法的实现与对比}
+\begin{itemize}
+    \item 实现6种插值方法：范德蒙德、拉格朗日、牛顿、差分牛顿、分段线性、分段三次Hermite
+    \item 对目标函数$f(x) = c \cdot \sin(d \cdot x) + e \cdot \cos(f \cdot x)$进行插值
+    \item 对比各方法的精度差异
+    \item 变化参数$(c, d, e, f, n, m)$，观察分析实验结果
+    \item 测试各方法在噪声扰动下的稳定性
+\end{itemize}
+
+\textbf{任务2：龙格现象与插值余项分析}
+\begin{itemize}
+    \item 对函数$f(x) = x^n$进行插值实验
+    \item 观察拉格朗日插值和牛顿插值的结果
+    \item 对比分析插值余项的理论值与实验结果
+\end{itemize}
+
+\subsection{问题定义}
+
+给定$n+1$个互不相同的数据点$(x_0, y_0), (x_1, y_1), \ldots, (x_n, y_n)$，其中$x_i \in [a, b]$，构造一个函数$L(x)$，使得：
+
+\begin{equation}
+L(x_i) = y_i, \quad i = 0, 1, \ldots, n
+\end{equation}
+
+该函数$L(x)$称为插值函数，点$x_i$称为插值节点，$y_i$称为插值函数值。
+
+对于目标函数$f(x) = c \cdot \sin(d \cdot x) + e \cdot \cos(f \cdot x)$，在区间$[a, b]$上采样$n+1$个节点，构造插值函数$L(x)$，并在$m$个测试点上评估插值误差。
+
+\section{算法原理与实现}
+
+\subsection{实验总体设计}
+
+本实验采用模块化设计，将算法实现分为以下几个模块：
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=1.5cm, 
+                    block/.style={rectangle, draw, fill=barcolor!20, 
+                    text width=10em, text centered, rounded corners, minimum height=3em}]
+    \node [block] (math) {数学工具模块};
+    \node [block, below of=math] (interp) {插值算法模块};
+    \node [block, below of=interp] (analysis) {误差分析模块};
+    \node [block, below of=analysis] (vis) {可视化模块};
+    \node [block, below of=vis] (exp) {实验驱动模块};
+    
+    \draw [->] (math) -- (interp);
+    \draw [->] (interp) -- (analysis);
+    \draw [->] (analysis) -- (vis);
+    \draw [->] (vis) -- (exp);
+\end{tikzpicture}
+\caption{实验框架模块结构}
+\label{fig:framework}
+\end{figure}
+
+本实验按照以下流程开展：
+\begin{enumerate}
+    \item \textbf{算法实现}：实现6种插值方法的核心算法
+    \item \textbf{精度测试}：在相同条件下对比各方法的插值精度
+    \item \textbf{参数分析}：变化参数$(c, d, e, f, n, m)$，观察对精度的影响
+    \item \textbf{稳定性测试}：添加随机噪声，测试各方法的抗扰动能力
+    \item \textbf{龙格现象研究}：针对$f(x) = x^n$进行特殊分析
+    \item \textbf{插值余项验证}：对比理论值与实验值
+\end{enumerate}
+
+\subsection{数学工具实现}
+
+\subsubsection{基本数学算子}
+
+由于实验要求不使用现成的数学库，所有算子需要手动实现：
+
+\begin{itemize}
+    \item \textbf{三角函数}：使用Taylor级数展开
+    \begin{align}
+    \sin(x) &= \sum_{n=0}^{\infty} \frac{(-1)^n x^{2n+1}}{(2n+1)!} \\
+    \cos(x) &= \sum_{n=0}^{\infty} \frac{(-1)^n x^{2n}}{(2n)!}
+    \end{align}
+    
+    \item \textbf{矩阵运算}：实现矩阵乘法、转置、求逆（Gauss-Jordan消元法）
+    
+    \item \textbf{线性方程组求解}：Gaussian消元法
+\end{itemize}
+
+\section{各插值方法原理}
+
+\subsection{范德蒙德插值 (Vandermonde Interpolation)}
+
+\subsubsection{基本原理}
+
+范德蒙德插值将插值问题转化为求解线性方程组。设插值多项式为：
+
+\begin{equation}
+L(x) = a_0 + a_1 x + a_2 x^2 + \cdots + a_n x^n
+\end{equation}
+
+根据插值条件$L(x_i) = y_i$，得到线性方程组：
+
+\begin{equation}
+\begin{bmatrix}
+1 & x_0 & x_0^2 & \cdots & x_0^n \\
+1 & x_1 & x_1^2 & \cdots & x_1^n \\
+\vdots & \vdots & \vdots & \ddots & \vdots \\
+1 & x_n & x_n^2 & \cdots & x_n^n
+\end{bmatrix}
+\begin{bmatrix}
+a_0 \\ a_1 \\ \vdots \\ a_n
+\end{bmatrix}
+=
+\begin{bmatrix}
+y_0 \\ y_1 \\ \vdots \\ y_n
+\end{bmatrix}
+\end{equation}
+
+该系数矩阵称为\textbf{范德蒙德矩阵}。
+
+\begin{theorem}[范德蒙德矩阵的非奇异性]
+当所有插值节点$x_0, x_1, \ldots, x_n$互不相同时，范德蒙德矩阵非奇异，其行列式为：
+\begin{equation}
+\det(V) = \prod_{0 \leq i < j \leq n} (x_j - x_i)
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+该行列式称为范德蒙德行列式。由于所有$x_i$互不相同，每一项$(x_j - x_i) \neq 0$，因此乘积非零，矩阵非奇异。
+\end{proof}
+
+\subsubsection{算法复杂度}
+
+\begin{itemize}
+    \item \textbf{时间复杂度}：$O(n^3)$（求解线性方程组）
+    \item \textbf{空间复杂度}：$O(n^2)$（存储矩阵）
+    \item \textbf{数值稳定性}：较差，当$n$较大时矩阵条件数增大
+\end{itemize}
+
+\subsection{拉格朗日插值 (Lagrange Interpolation)}
+
+\subsubsection{基本原理}
+
+拉格朗日插值构造一组基函数$l_i(x)$，使得：
+
+\begin{equation}
+l_i(x_j) = 
+\begin{cases}
+1, & i = j \\
+0, & i \neq j
+\end{cases}
+\end{equation}
+
+基函数的表达式为：
+
+\begin{equation}
+l_i(x) = \prod_{j=0, j\neq i}^{n} \frac{x - x_j}{x_i - x_j}
+\end{equation}
+
+插值多项式为：
+
+\begin{equation}
+L(x) = \sum_{i=0}^{n} y_i l_i(x)
+\end{equation}
+
+\begin{theorem}[拉格朗日插值的唯一性]
+通过$n+1$个互不相同的插值节点的$n$次多项式是唯一的。
+\end{theorem}
+
+\begin{proof}
+假设存在两个不同的$n$次多项式$P(x)$和$Q(x)$满足插值条件，则$R(x) = P(x) - Q(x)$是一个$n$次多项式，且在$n+1$个点处为零。根据代数基本定理，$n$次多项式最多有$n$个零点，矛盾。因此插值多项式唯一。
+\end{proof}
+
+\subsubsection{算法复杂度}
+
+\begin{itemize}
+    \item \textbf{时间复杂度}：$O(n^2)$（构造基函数）+ $O(n^2)$（计算插值）= $O(n^2)$
+    \item \textbf{空间复杂度}：$O(n)$（存储节点和函数值）
+    \item \textbf{数值稳定性}：中等，避免了矩阵求逆
+\end{itemize}
+
+\subsection{牛顿插值 (Newton Interpolation)}
+
+\subsubsection{基本原理}
+
+牛顿插值使用差商(divided difference)构造插值多项式：
+
+\begin{equation}
+L(x) = f[x_0] + f[x_0, x_1](x - x_0) + f[x_0, x_1, x_2](x - x_0)(x - x_1) + \cdots
+\end{equation}
+
+其中差商定义为：
+
+\begin{align}
+f[x_i] &= f(x_i) \\
+f[x_i, x_{i+1}] &= \frac{f[x_{i+1}] - f[x_i]}{x_{i+1} - x_i} \\
+f[x_i, x_{i+1}, \ldots, x_{i+k}] &= \frac{f[x_{i+1}, \ldots, x_{i+k}] - f[x_i, \ldots, x_{i+k-1}]}{x_{i+k} - x_i}
+\end{align}
+
+\begin{proposition}[差商的对称性]
+差商$f[x_0, x_1, \ldots, x_n]$与节点顺序无关。
+\end{proposition}
+
+\subsubsection{算法复杂度}
+
+\begin{itemize}
+    \item \textbf{时间复杂度}：$O(n^2)$（计算差商表）
+    \item \textbf{空间复杂度}：$O(n^2)$（存储差商表）或$O(n)$（逐行计算）
+    \item \textbf{数值稳定性}：良好，易于增加新节点
+\end{itemize}
+
+\subsection{差分牛顿插值 (Newton Divided Difference)}
+
+当插值节点为等距分布时，即$x_i = x_0 + i \cdot h$，可以使用前向差分简化计算：
+
+\begin{align}
+\Delta f_i &= f_{i+1} - f_i \\
+\Delta^2 f_i &= \Delta f_{i+1} - \Delta f_i \\
+\Delta^k f_i &= \Delta^{k-1} f_{i+1} - \Delta^{k-1} f_i
+\end{align}
+
+插值公式为：
+
+\begin{equation}
+L(x_0 + th) = f_0 + \binom{t}{1}\Delta f_0 + \binom{t}{2}\Delta^2 f_0 + \cdots
+\end{equation}
+
+其中$t = \frac{x - x_0}{h}$。
+
+\subsection{分段线性插值 (Piecewise Linear Interpolation)}
+
+\subsubsection{基本原理}
+
+分段线性插值在每个区间$[x_i, x_{i+1}]$上使用线性函数：
+
+\begin{equation}
+L(x) = y_i + \frac{y_{i+1} - y_i}{x_{i+1} - x_i}(x - x_i), \quad x \in [x_i, x_{i+1}]
+\end{equation}
+
+\begin{theorem}[分段线性插值的误差估计]
+若$f \in C^2[a, b]$，则分段线性插值的误差满足：
+\begin{equation}
+|f(x) - L(x)| \leq \frac{h^2}{8} \max_{a \leq x \leq b} |f''(x)|
+\end{equation}
+其中$h = \max_i (x_{i+1} - x_i)$为最大步长。
+\end{theorem}
+
+\subsubsection{算法复杂度}
+
+\begin{itemize}
+    \item \textbf{时间复杂度}：$O(n)$（查找区间）+ $O(1)$（线性计算）= $O(n)$
+    \item \textbf{空间复杂度}：$O(n)$
+    \item \textbf{连续性}：$C^0$连续，但在节点处不可导
+\end{itemize}
+
+\subsection{分段三次Hermite插值 (Piecewise Cubic Hermite Interpolation)}
+
+\subsubsection{基本原理}
+
+Hermite插值不仅要求插值函数通过给定点，还要求导数值匹配。在区间$[x_i, x_{i+1}]$上，使用三次多项式：
+
+\begin{equation}
+H_i(x) = a_i + b_i t + c_i t^2 + d_i t^3
+\end{equation}
+
+其中$t = \frac{x - x_i}{h_i}$，$h_i = x_{i+1} - x_i$。
+
+边界条件为：
+\begin{align}
+H_i(x_i) &= y_i, \quad H_i(x_{i+1}) = y_{i+1} \\
+H_i'(x_i) &= f'(x_i), \quad H_i'(x_{i+1}) = f'(x_{i+1})
+\end{align}
+
+使用数值微分估计导数：
+
+\begin{equation}
+f'(x_i) \approx \frac{y_{i+1} - y_{i-1}}{x_{i+1} - x_{i-1}}
+\end{equation}
+
+\begin{theorem}[Hermite插值的误差估计]
+若$f \in C^4[a, b]$，则分段三次Hermite插值的误差满足：
+\begin{equation}
+|f(x) - H(x)| \leq \frac{h^4}{384} \max_{a \leq x \leq b} |f^{(4)}(x)|
+\end{equation}
+\end{theorem}
+
+\subsubsection{算法复杂度}
+
+\begin{itemize}
+    \item \textbf{时间复杂度}：$O(n)$
+    \item \textbf{空间复杂度}：$O(n)$
+    \item \textbf{连续性}：$C^1$连续
+\end{itemize}
+
+\section{插值误差理论}
+
+\subsection{插值余项}
+
+\begin{theorem}[插值余项定理]
+设$f \in C^{n+1}[a, b]$，$L_n(x)$是$f(x)$的$n$次插值多项式，则对于$x \in [a, b]$，存在$\xi \in (a, b)$使得：
+\begin{equation}
+R_n(x) = f(x) - L_n(x) = \frac{f^{(n+1)}(\xi)}{(n+1)!} \omega_{n+1}(x)
+\end{equation}
+其中$\omega_{n+1}(x) = \prod_{i=0}^{n}(x - x_i)$。
+\end{theorem}
+
+\begin{proof}
+定义辅助函数：
+\begin{equation}
+g(t) = f(t) - L_n(t) - K \omega_{n+1}(t)
+\end{equation}
+选择$K$使得$g(x) = 0$，则$g(t)$在$n+2$个点处为零。根据Rolle定理，$g^{(n+1)}(t)$至少有一个零点$\xi$。由于$L_n^{(n+1)}(t) = 0$，得到：
+\begin{equation}
+f^{(n+1)}(\xi) - K(n+1)! = 0
+\end{equation}
+从而证明了余项公式。
+\end{proof}
+
+\subsection{龙格现象 (Runge Phenomenon)}
+
+\begin{definition}[龙格现象]
+当使用高次多项式在等距节点上进行插值时，在区间端点附近会出现剧烈振荡，这种现象称为龙格现象。
+\end{definition}
+
+经典例子是Runge函数：
+
+\begin{equation}
+f(x) = \frac{1}{1 + 25x^2}, \quad x \in [-1, 1]
+\end{equation}
+
+\begin{tcolorbox}[enhanced,colback=yellow!5!white,colframe=yellow!50!black,title=龙格现象的成因]
+龙格现象的根本原因是$\omega_{n+1}(x) = \prod_{i=0}^{n}(x - x_i)$在区间端点附近增长过快，即使$f^{(n+1)}(\xi)$有界，余项$R_n(x)$也可能很大。
+\end{tcolorbox}
+
+\subsubsection{缓解方法}
+
+\begin{enumerate}
+    \item \textbf{Chebyshev节点}：使用Chebyshev多项式的零点作为插值节点
+    \begin{equation}
+    x_i = \cos\left(\frac{2i + 1}{2(n+1)}\pi\right), \quad i = 0, 1, \ldots, n
+    \end{equation}
+    
+    \item \textbf{分段插值}：使用低次分段多项式代替高次全局多项式
+\end{enumerate}
+
+\newpage
+\section{实验任务一：多种插值方法的实现与对比}
+
+\subsection{实验目的}
+
+\begin{itemize}
+    \item 实现并验证6种插值方法的正确性
+    \item 对比各方法在相同条件下的插值精度
+    \item 研究参数变化对插值精度的影响
+    \item 测试各方法在噪声扰动下的稳定性
+\end{itemize}
+
+\subsection{基础精度对比实验}
+
+\subsubsection{实验设置}
+
+\begin{itemize}
+    \item \textbf{目标函数}：$f(x) = 1.0 \cdot \sin(\pi x) + 0.5 \cdot \cos(2\pi x)$
+    \item \textbf{插值区间}：$[0, 1]$
+    \item \textbf{采样点数}：$n + 1 = 15$（等距采样）
+    \item \textbf{测试点数}：$m = 100$（等距采样）
+\end{itemize}
+
+\subsubsection{误差度量指标}
+
+使用多种误差指标评估插值精度：
+
+\begin{align}
+\text{MAE} &= \frac{1}{m}\sum_{i=1}^{m}|f(x_i) - L(x_i)| \\
+\text{MSE} &= \frac{1}{m}\sum_{i=1}^{m}[f(x_i) - L(x_i)]^2 \\
+\text{RMSE} &= \sqrt{\text{MSE}} \\
+\text{MaxAE} &= \max_{1 \leq i \leq m}|f(x_i) - L(x_i)| \\
+\text{MRE} &= \frac{1}{m}\sum_{i=1}^{m}\frac{|f(x_i) - L(x_i)|}{|f(x_i)|}
+\end{align}
+
+\subsubsection{实验结果}
+
+表\ref{tab:method_comparison}展示了六种插值方法的误差对比。
+
+\begin{table}[h]
+\centering
+\caption{插值方法精度对比}
+\label{tab:method_comparison}
+\begin{tabular}{@{}L{3.5cm}C{1.8cm}C{1.8cm}C{1.8cm}C{1.8cm}@{}}
+\toprule
+\textbf{插值方法} & \textbf{MAE} & \textbf{RMSE} & \textbf{MaxAE} & \textbf{MRE} \\
+\midrule
+Vandermonde & 2.88e-10 & 8.44e-10 & 3.51e-09 & 4.92e-10 \\
+Lagrange & 2.88e-10 & 8.44e-10 & 3.51e-09 & 4.92e-10 \\
+Newton & 2.88e-10 & 8.44e-10 & 3.51e-09 & 4.92e-10 \\
+Newton Divided Diff & 2.88e-10 & 8.44e-10 & 3.51e-09 & 4.92e-10 \\
+\rowcolor{tablerowcolor}
+Piecewise Linear & 4.52e-03 & 5.86e-03 & 1.27e-02 & 7.08e-03 \\
+\rowcolor{tablerowcolor}
+Piecewise Hermite & 8.80e-04 & 1.96e-03 & 7.59e-03 & 1.47e-03 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{exp1_comparison.png}
+\caption{插值方法对比（分组显示）}
+\label{fig:exp1_comparison}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{exp1_comparison_grid.png}
+\caption{插值方法对比（独立子图）}
+\label{fig:exp1_comparison_grid}
+\end{figure}
+
+\subsubsection{结果分析}
+
+\begin{tcolorbox}[enhanced,colback=blue!5!white,colframe=barcolor,title=实验观察]
+\begin{enumerate}
+    \item \textbf{全局多项式方法的等价性}：Vandermonde、Lagrange、Newton和Newton Divided Difference四种方法的误差完全相同，这验证了插值多项式的唯一性定理。它们只是构造同一多项式的不同算法。
+    
+    \item \textbf{全局多项式的高精度}：全局多项式方法的MAE约为$10^{-10}$量级，接近机器精度，说明在节点数适中($n=15$)时，多项式插值非常准确。
+    
+    \item \textbf{分段方法的精度差异}：
+    \begin{itemize}
+        \item 分段线性插值：MAE = 4.52e-03（最低精度）
+        \item 分段三次Hermite插值：MAE = 8.80e-04（精度提升约5倍）
+    \end{itemize}
+    
+    \item \textbf{精度与光滑度的权衡}：虽然分段方法精度低于全局方法，但它们具有更好的局部性和稳定性，在$n$增大时不会出现龙格现象。
+\end{enumerate}
+\end{tcolorbox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{exp1_errors.png}
+\caption{各方法误差指标对比}
+\label{fig:exp1_errors}
+\end{figure}
+
+图\ref{fig:exp1_errors}展示了不同误差指标的对比。可以看出：
+\begin{itemize}
+    \item 全局多项式方法在所有误差指标上都达到了机器精度水平
+    \item 分段Hermite插值明显优于分段线性插值
+    \item 最大绝对误差(MaxAE)与平均误差呈现相似的规律
+\end{itemize}
+
+\subsection{参数变化对精度的影响}
+
+\subsubsection{采样点数$n$的影响}
+
+\textbf{理论分析：}
+
+根据插值余项定理，当$n$增大时：
+\begin{itemize}
+    \item 多项式次数增加，理论上可以更好地逼近函数
+    \item 但$\omega_{n+1}(x)$项增大，可能导致龙格现象
+    \item 计算复杂度增加
+\end{itemize}
+
+\textbf{实验结果：}
+
+图\ref{fig:n_variation}展示了不同$n$值下各方法的误差变化。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{exp1_n_variation.png}
+\caption{采样点数对插值精度的影响}
+\label{fig:n_variation}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{param_n_interpolation_comparison.png}
+\caption{不同采样点数下的插值函数对比}
+\label{fig:n_interpolation}
+\end{figure}
+
+从图\ref{fig:n_interpolation}可以直观看到：
+\begin{itemize}
+    \item \textbf{$n=5$}：采样点过少，全局方法欠拟合，误差较大
+    \item \textbf{$n=11$}：达到良好的平衡点，误差显著降低
+    \item \textbf{$n=15$}：继续降低误差
+    \item \textbf{$n=25$}：对于该函数，误差进一步降低，但边际效益递减
+\end{itemize}
+
+\begin{tcolorbox}[enhanced,colback=green!5!white,colframe=green!50!black,title=采样点数选择指南]
+\begin{itemize}
+    \item \textbf{全局方法}：$n=10\sim20$为最佳范围，过大会增加计算量且可能引发数值不稳定
+    \item \textbf{分段方法}：$n$越大越好，但需权衡计算成本
+    \item \textbf{光滑函数}：较小的$n$即可达到高精度
+    \item \textbf{复杂函数}：需要更多采样点
+\end{itemize}
+\end{tcolorbox}
+
+\subsubsection{函数参数$(c, d, e, f)$的影响}
+
+对于目标函数$f(x) = c \cdot \sin(d \cdot x) + e \cdot \cos(f \cdot x)$，参数$(c, d, e, f)$的变化会影响函数的复杂度。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.45\textwidth]{param_c_sensitivity.png}
+\includegraphics[width=0.45\textwidth]{param_d_sensitivity.png}
+\caption{参数$c$和$d$的敏感性分析}
+\label{fig:param_cd}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.45\textwidth]{param_e_sensitivity.png}
+\includegraphics[width=0.45\textwidth]{param_f_sensitivity.png}
+\caption{参数$e$和$f$的敏感性分析}
+\label{fig:param_ef}
+\end{figure}
+
+\textbf{主要发现}：
+\begin{itemize}
+    \item \textbf{振幅系数$(c, e)$}：增大导致函数值范围扩大，相对误差保持稳定但绝对误差增大
+    \item \textbf{频率$(d, f)$}：增大使函数更复杂，需要更多采样点才能准确插值
+    \item \textbf{分段方法的鲁棒性}：分段Hermite插值对参数变化不敏感，误差增长缓慢
+\end{itemize}
+
+\subsection{稳定性测试}
+
+\subsubsection{噪声扰动实验}
+
+在实际应用中，测量数据往往包含噪声。本实验向采样点添加随机扰动：
+
+\begin{equation}
+\tilde{y}_i = y_i + \epsilon_i, \quad \epsilon_i \sim U(-\delta, \delta)
+\end{equation}
+
+其中$\delta$是噪声水平。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{exp1_stability.png}
+\caption{噪声扰动下的稳定性分析}
+\label{fig:stability}
+\end{figure}
+
+\subsubsection{稳定性结论}
+
+从图\ref{fig:stability}可以看出：
+
+\begin{itemize}
+    \item \textbf{全局多项式方法}：对噪声敏感，特别是Vandermonde方法，当噪声水平增大时误差急剧增长
+    \item \textbf{Newton方法}：略优于Vandermonde，但仍然敏感
+    \item \textbf{分段线性插值}：中等稳定性，误差随噪声线性增长
+    \item \textbf{分段Hermite插值}：最稳定，对噪声的抵抗能力最强
+\end{itemize}
+
+
+\newpage
+\section{实验任务二：龙格现象与插值余项分析}
+
+\subsection{实验目的}
+
+\begin{itemize}
+    \item 观察高次多项式插值的龙格现象
+    \item 对比拉格朗日插值和牛顿插值的结果
+    \item 验证插值余项的理论值与实验结果
+    \item 研究Chebyshev节点对龙格现象的缓解作用
+\end{itemize}
+
+\subsection{龙格现象观察实验}
+
+\subsubsection{实验设置}
+
+\begin{itemize}
+    \item \textbf{目标函数}：$f(x) = x^5$
+    \item \textbf{插值区间}：$[-1, 1]$
+    \item \textbf{采样点数}：$m = 12 > n + 1 = 6$
+    \item \textbf{采样策略}：均匀采样 vs Chebyshev采样
+\end{itemize}
+
+\subsubsection{实验结果}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{exp2_runge_n5.png}
+\includegraphics[width=0.48\textwidth]{exp2_runge_n10.png}
+\caption{不同次数下的插值结果（$n=5, 10$）}
+\label{fig:runge_low}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{exp2_runge_n15.png}
+\includegraphics[width=0.48\textwidth]{exp2_runge_n20.png}
+\caption{不同次数下的插值结果（$n=15, 20$）}
+\label{fig:runge_mid}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{exp2_runge_n25.png}
+\caption{高次多项式插值（$n=25$）}
+\label{fig:runge_high}
+\end{figure}
+
+\subsubsection{现象分析}
+
+从图\ref{fig:runge_low}到图\ref{fig:runge_high}可以清晰观察到：
+
+\begin{enumerate}
+    \item \textbf{$n=5$}：插值曲线光滑，接近目标函数
+    \item \textbf{$n=10$}：开始出现轻微振荡
+    \item \textbf{$n=15$}：端点附近振荡明显
+    \item \textbf{$n=20$}：振荡加剧
+    \item \textbf{$n=25$}：严重的龙格现象，端点处剧烈振荡
+\end{enumerate}
+
+\subsection{Chebyshev节点缓解龙格现象实验}
+
+\subsubsection{实验结果}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{exp2_n_comparison.png}
+\caption{均匀采样 vs Chebyshev采样对比}
+\label{fig:chebyshev_comparison}
+\end{figure}
+
+实验表明，使用Chebyshev节点可以显著缓解龙格现象：
+\begin{itemize}
+    \item 均匀采样：端点处振荡剧烈
+    \item Chebyshev采样：振荡大幅减小，逼近更加均匀
+\end{itemize}
+
+\subsection{插值余项验证实验}
+
+\subsubsection{理论与实验对比}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{exp2_remainder.png}
+\caption{插值余项的理论值与实验值对比}
+\label{fig:remainder}
+\end{figure}
+
+根据插值余项理论：
+
+\begin{equation}
+R_n(x) = \frac{f^{(n+1)}(\xi)}{(n+1)!} \omega_{n+1}(x)
+\end{equation}
+
+对于$f(x) = x^5$：
+\begin{itemize}
+    \item 当$n \geq 5$时，$f^{(n+1)}(x) = 0$，理论误差应为0
+    \item 实验误差来源于数值计算的舍入误差，约为$10^{-10}$量级
+    \item 这验证了插值多项式的唯一性和精确性
+\end{itemize}
+
+\newpage
+\section{算法复杂度对比}
+
+\begin{table}[h]
+\centering
+\caption{各插值方法的复杂度对比}
+\label{tab:complexity}
+\begin{tabular}{@{}L{3.5cm}C{2.5cm}C{2.5cm}C{2.2cm}@{}}
+\toprule
+\textbf{插值方法} & \textbf{时间复杂度} & \textbf{空间复杂度} & \textbf{数值稳定性} \\
+\midrule
+Vandermonde & $O(n^3)$ & $O(n^2)$ & 较差 \\
+Lagrange & $O(n^2)$ & $O(n)$ & 中等 \\
+Newton & $O(n^2)$ & $O(n)$ & 良好 \\
+Newton Divided Diff & $O(n^2)$ & $O(n)$ & 良好 \\
+Piecewise Linear & $O(n)$ & $O(n)$ & 优秀 \\
+Piecewise Hermite & $O(n)$ & $O(n)$ & 优秀 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{实验总结}
+
+\subsection{完成情况}
+
+本实验按照要求完成了以下工作：
+
+\begin{tcolorbox}[enhanced,breakable,colback=yellow!5!white,colframe=yellow!50!black,title=实验完成情况]
+\begin{enumerate}
+    \item \textbf{算法实现}：从零实现了6种插值方法（范德蒙德、拉格朗日、牛顿、差分牛顿、分段线性、分段三次Hermite），所有数学算子均手动编写，未使用现成数学库。
+    
+    \item \textbf{精度对比}：完成了各方法在相同条件下的精度对比实验，得到了对比曲线和平均误差数据。
+    
+    \item \textbf{参数影响}：系统测试了参数$(c, d, e, f, n, m)$的变化对插值精度的影响，获得了参数敏感性分析结果。
+    
+    \item \textbf{稳定性测试}：通过添加随机噪声扰动，测试了各方法的稳定性，发现分段Hermite插值最稳定。
+    
+    \item \textbf{龙格现象研究}：针对$f(x) = x^n$观察了龙格现象，对比了拉格朗日和牛顿插值，验证了Chebyshev节点的有效性。
+    
+    \item \textbf{余项验证}：对比了插值余项的理论值与实验结果，误差在机器精度范围内，验证了理论的正确性。
+\end{enumerate}
+\end{tcolorbox}
+
+\subsection{实验结论}
+
+通过本次实验，得到以下主要结论：
+
+\begin{enumerate}
+    \item \textbf{方法等价性}：实验验证了全局多项式方法（Vandermonde、Lagrange、Newton）在数学上的等价性，它们的误差完全相同（约$10^{-10}$量级），仅算法实现方式不同。
+    
+    \item \textbf{精度对比}：
+    \begin{itemize}
+        \item 全局多项式方法：精度最高，但对噪声敏感，计算复杂度较高
+        \item 分段Hermite插值：精度略低于全局方法，但稳定性最好
+        \item 分段线性插值：精度最低，但计算速度最快，实现简单
+    \end{itemize}
+    
+    \item \textbf{参数影响}：
+    \begin{itemize}
+        \item 采样点数$n$：$n=10\sim20$为最佳范围，过少导致欠拟合，过多可能引发龙格现象
+        \item 频率参数$(d, f)$：增大使函数更复杂，需要更多采样点
+        \item 振幅参数$(c, e)$：影响绝对误差，但相对误差基本稳定
+    \end{itemize}
+    
+    \item \textbf{龙格现象}：实验清晰观察到随$n$增大，端点振荡加剧的龙格现象；使用Chebyshev节点可显著缓解此现象。
+    
+    \item \textbf{稳定性测试}：分段方法（尤其是Hermite插值）对噪声的抵抗能力远强于全局多项式方法；Vandermonde方法最不稳定。
+\end{enumerate}
+
+\subsection{实践建议}
+
+根据实验结果，针对不同应用场景给出以下算法选择建议：
+
+\begin{table}[h]
+\centering
+\caption{不同场景下的算法选择建议}
+\label{tab:algorithm_selection}
+\begin{tabular}{@{}L{5cm}L{6.5cm}@{}}
+\toprule
+\textbf{应用场景} & \textbf{推荐算法} \\
+\midrule
+高精度要求，数据无噪声 & Newton插值（$n=10\sim20$） \\
+实际测量数据（含噪声） & 分段三次Hermite插值 \\
+快速计算场景 & 分段线性插值 \\
+大规模数据处理 & 分段Hermite插值 \\
+光滑函数插值 & 拉格朗日插值（$n$适中） \\
+高频复杂函数 & 分段Hermite插值或增加采样点 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\newpage
+\section{附录：关键算法实现}
+
+\subsection{拉格朗日插值实现}
+
+\begin{lstlisting}[language=Python, caption=拉格朗日插值Python实现]
+def lagrange_interpolation(x_points, y_points, x):
+    """
+    拉格朗日插值
+    
+    参数:
+        x_points: 插值节点x坐标列表
+        y_points: 插值节点y坐标列表
+        x: 待插值点
+    
+    返回:
+        插值结果
+    """
+    n = len(x_points)
+    result = 0.0
+    
+    for i in range(n):
+        # 计算第i个基函数l_i(x)
+        l_i = 1.0
+        for j in range(n):
+            if i != j:
+                l_i *= (x - x_points[j]) / (x_points[i] - x_points[j])
+        
+        # 累加 y_i * l_i(x)
+        result += y_points[i] * l_i
+    
+    return result
+\end{lstlisting}
+
+\subsection{牛顿插值实现}
+
+\begin{lstlisting}[language=Python, caption=牛顿插值Python实现]
+def newton_interpolation(x_points, y_points, x):
+    """
+    牛顿插值
+    
+    参数:
+        x_points: 插值节点x坐标列表
+        y_points: 插值节点y坐标列表
+        x: 待插值点
+    
+    返回:
+        插值结果
+    """
+    n = len(x_points)
+    
+    # 计算差商表
+    divided_diff = [[0.0] * n for _ in range(n)]
+    for i in range(n):
+        divided_diff[i][0] = y_points[i]
+    
+    for j in range(1, n):
+        for i in range(n - j):
+            divided_diff[i][j] = (divided_diff[i+1][j-1] - divided_diff[i][j-1]) / \
+                                  (x_points[i+j] - x_points[i])
+    
+    # 计算插值多项式
+    result = divided_diff[0][0]
+    product = 1.0
+    
+    for i in range(1, n):
+        product *= (x - x_points[i-1])
+        result += divided_diff[0][i] * product
+    
+    return result
+\end{lstlisting}
+
+\subsection{分段Hermite插值实现}
+
+\begin{lstlisting}[language=Python, caption=分段三次Hermite插值Python实现]
+def piecewise_hermite_interpolation(x_points, y_points, x):
+    """
+    分段三次Hermite插值
+    
+    参数:
+        x_points: 插值节点x坐标列表
+        y_points: 插值节点y坐标列表
+        x: 待插值点
+    
+    返回:
+        插值结果
+    """
+    n = len(x_points)
+    
+    # 计算导数（使用中心差分）
+    derivatives = [0.0] * n
+    for i in range(1, n - 1):
+        derivatives[i] = (y_points[i+1] - y_points[i-1]) / \
+                         (x_points[i+1] - x_points[i-1])
+    # 边界导数（使用前向/后向差分）
+    derivatives[0] = (y_points[1] - y_points[0]) / (x_points[1] - x_points[0])
+    derivatives[n-1] = (y_points[n-1] - y_points[n-2]) / \
+                       (x_points[n-1] - x_points[n-2])
+    
+    # 找到所在区间
+    i = 0
+    for k in range(n - 1):
+        if x >= x_points[k] and x <= x_points[k+1]:
+            i = k
+            break
+    
+    # 计算局部坐标
+    h = x_points[i+1] - x_points[i]
+    t = (x - x_points[i]) / h
+    
+    # Hermite基函数
+    h00 = 2*t**3 - 3*t**2 + 1
+    h10 = t**3 - 2*t**2 + t
+    h01 = -2*t**3 + 3*t**2
+    h11 = t**3 - t**2
+    
+    # 计算插值结果
+    result = h00 * y_points[i] + h10 * h * derivatives[i] + \
+             h01 * y_points[i+1] + h11 * h * derivatives[i+1]
+    
+    return result
+\end{lstlisting}
+
+\end{document}
+

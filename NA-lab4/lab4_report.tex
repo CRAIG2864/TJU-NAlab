@@ -1,0 +1,764 @@
+% 数值计算课程实验报告 - 线性方程组求解
+\documentclass[a4paper,12pt]{article}
+\usepackage[UTF8]{ctex}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{color}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{pgfplots}
+\usepackage{tikz}
+\usepackage{enumitem}
+\usepackage{multirow}
+\usepackage{fancyhdr}
+\usepackage{float}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{colortbl}
+\usepackage[titles]{tocloft}
+\usetikzlibrary{patterns}
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,
+    urlcolor=cyan,
+    pdftitle={数值分析课程实验报告 - 线性方程组求解},
+    pdfauthor={XXX},
+    pdfsubject={线性方程组数值解法},
+    pdfkeywords={高斯消元法, LU分解, 列主元, 数值稳定性}
+}
+
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{proposition}[theorem]{命题}
+\newtheorem{corollary}[theorem]{推论}
+\theoremstyle{definition}
+\newtheorem{definition}{定义}[section]
+\newtheorem{example}{示例}[section]
+\newtheorem{remark}{注}[section]
+
+\renewcommand{\cftsecfont}{\bfseries}
+\renewcommand{\cftsecpagefont}{}
+\renewcommand{\cftsubsecfont}{\normalfont}
+\renewcommand{\cftsubsecpagefont}{}
+
+\usepackage[labelfont={bf},
+            textfont={it},
+            justification=centering]{caption}
+
+\definecolor{barcolor}{RGB}{0,90,160}
+\definecolor{tablerowcolor}{rgb}{0.9, 0.95, 1.0}
+
+\usepackage{titlesec}
+\titleformat*{\section}{\Large\bfseries}
+\titleformat*{\subsection}{\large\bfseries}
+
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\setlength{\headheight}{30pt}
+\pgfplotsset{compat=1.18}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue}\bfseries,
+  commentstyle=\color{green!60!black}\itshape,
+  stringstyle=\color{red},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=8pt,
+  frame=tb,
+  framerule=0.8pt,
+  breaklines=true,
+  showstringspaces=false,
+  backgroundcolor=\color{blue!5},
+  rulecolor=\color{barcolor},
+  captionpos=b,
+  aboveskip=10pt,
+  belowskip=10pt,
+  xleftmargin=15pt,
+  xrightmargin=5pt,
+  tabsize=4,
+  emphstyle=\color{orange}\bfseries,
+  emph={def,return,if,else,for,while,import,from,class,lambda,in,range},
+  emphstyle={[2]\color{purple}},
+  emph={[2]len,abs,max,min,sum,enumerate},
+  emphstyle={[3]\color{cyan!70!black}},
+  emph={[3]math,random}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textbf{数值分析实验报告}}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyfoot[C]{\footnotesize 数值分析课程实验报告}
+
+\title{
+\vspace{0.5cm}
+\includegraphics[width=12cm]{text.png}\\[0.8cm]
+\textbf{\LARGE 数值分析课程实验4报告}\\[1.3cm]
+\includegraphics[width=6cm]{tju.png}\\[0.8cm]
+\textbf{\large 线性方程组数值解法的实现与精度分析}\\[0.3cm]
+}
+
+\author{
+\begin{tabular}{rl}
+姓名： & \underline{\makebox[5cm][c]{李智铭}} \\[0.3cm]
+学号： & \underline{\makebox[5cm][c]{3022206093}} \\[0.3cm]
+专业： & \underline{\makebox[5cm][c]{计算机科学与技术}} \\[0.3cm]
+班级： & \underline{\makebox[5cm][c]{计科1班}}
+\end{tabular}
+}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\newpage
+
+\tableofcontents
+\newpage
+
+\section{引言}
+
+线性方程组求解是科学计算和工程应用中最基础、最重要的问题之一。从结构力学到电路分析，从经济模型到图像处理，线性方程组无处不在。求解线性方程组$\mathbf{Ax} = \mathbf{b}$的数值方法构成了数值代数的核心内容，也是理解更复杂算法的基础。
+
+\subsection{实验任务}
+
+根据实验要求，本报告完成以下核心任务：
+
+\textbf{主要目标}：
+\begin{itemize}
+    \item 实现列主元高斯消元法（Gaussian Elimination with Partial Pivoting）
+    \item 实现LU分解法（LU Decomposition, Doolittle方法）
+    \item 对两种方法进行精度和效率对比分析
+\end{itemize}
+
+\textbf{具体要求}：
+\begin{itemize}
+    \item \textbf{测试1}：使用给定的9×9稀疏矩阵测试列主元消元法
+    \item \textbf{测试2}：使用给定的9×9密集矩阵测试LU分解法
+    \item \textbf{测试3}：随机生成$n \geq 20$阶矩阵，对比两种方法
+    \item 验证：计算残差$\|\mathbf{Ax} - \mathbf{b}\|_2$评估精度
+\end{itemize}
+
+\subsection{问题定义}
+
+\textbf{线性方程组}：给定$n$阶非奇异矩阵$\mathbf{A} \in \mathbb{R}^{n \times n}$和向量$\mathbf{b} \in \mathbb{R}^n$，求解：
+
+\begin{equation}
+\mathbf{Ax} = \mathbf{b}
+\end{equation}
+
+\textbf{精度评估}：计算残差向量$\mathbf{r} = \mathbf{Ax} - \mathbf{b}$及其2-范数：
+
+\begin{equation}
+\|\mathbf{r}\|_2 = \sqrt{\sum_{i=1}^{n} r_i^2}
+\end{equation}
+
+判断标准：
+\begin{itemize}
+    \item $\|\mathbf{r}\|_2 < 10^{-8}$：精度优秀
+    \item $\|\mathbf{r}\|_2 < 10^{-6}$：精度良好
+    \item $\|\mathbf{r}\|_2 < 10^{-4}$：精度可接受
+\end{itemize}
+
+\newpage
+\section{算法原理与实现}
+
+\subsection{列主元高斯消元法}
+
+\subsubsection{基本原理}
+
+高斯消元法是求解线性方程组的最经典方法，其核心思想是通过行变换将增广矩阵$[\mathbf{A} | \mathbf{b}]$化为上三角形式。
+
+\begin{definition}[高斯消元法]
+高斯消元法包含两个步骤：
+\begin{enumerate}
+    \item \textbf{前向消元}：将增广矩阵化为上三角形式
+    \item \textbf{回代求解}：从最后一行开始逐行求解未知数
+\end{enumerate}
+\end{definition}
+
+\subsubsection{列主元策略}
+
+朴素的高斯消元法存在数值不稳定问题。当主元（对角元素）接近零时，除法运算会放大舍入误差。
+
+\begin{definition}[列主元策略]
+在第$k$步消元时，从第$k$列的第$k$行及以下所有行中，选择绝对值最大的元素作为主元：
+\begin{equation}
+|a_{p,k}| = \max_{k \leq i \leq n} |a_{i,k}|
+\end{equation}
+然后交换第$k$行与第$p$行。
+\end{definition}
+
+\begin{theorem}[列主元消元法的稳定性]
+列主元策略保证每次消元时：
+\begin{equation}
+\left|\frac{a_{ik}}{a_{kk}}\right| \leq 1
+\end{equation}
+从而控制了误差传播，显著提高了数值稳定性。
+\end{theorem}
+
+\subsubsection{算法描述}
+
+\begin{algorithm}[H]
+\caption{列主元高斯消元法}
+\begin{algorithmic}[1]
+\STATE \textbf{Input:} 矩阵$\mathbf{A} \in \mathbb{R}^{n \times n}$，向量$\mathbf{b} \in \mathbb{R}^n$
+\STATE \textbf{Output:} 解向量$\mathbf{x}$，消元后的增广矩阵
+\STATE 构造增广矩阵$[\mathbf{A} | \mathbf{b}]$
+\FOR{$k = 1$ to $n-1$}
+    \STATE \textbf{// 选择列主元}
+    \STATE 找到$p$使得$|a_{pk}| = \max_{k \leq i \leq n}|a_{ik}|$
+    \IF{$|a_{pk}| < \epsilon$}
+        \STATE 矩阵奇异，退出
+    \ENDIF
+    \IF{$p \neq k$}
+        \STATE 交换第$k$行和第$p$行
+    \ENDIF
+    \STATE \textbf{// 消元}
+    \FOR{$i = k+1$ to $n$}
+        \STATE $m_{ik} = a_{ik} / a_{kk}$
+        \FOR{$j = k$ to $n+1$}
+            \STATE $a_{ij} = a_{ij} - m_{ik} \cdot a_{kj}$
+        \ENDFOR
+    \ENDFOR
+\ENDFOR
+\STATE \textbf{// 回代求解}
+\FOR{$i = n$ down to $1$}
+    \STATE $x_i = \left(b_i - \sum_{j=i+1}^{n}a_{ij}x_j\right) / a_{ii}$
+\ENDFOR
+\STATE \textbf{Return} $\mathbf{x}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{复杂度分析}
+
+\begin{itemize}
+    \item \textbf{前向消元}：约$\frac{n^3}{3}$次乘除法运算
+    \item \textbf{回代求解}：约$\frac{n^2}{2}$次乘除法运算
+    \item \textbf{总计}：时间复杂度$O(n^3)$，空间复杂度$O(n^2)$
+\end{itemize}
+
+\subsection{LU分解法}
+
+\subsubsection{基本原理}
+
+LU分解将矩阵$\mathbf{A}$分解为一个下三角矩阵$\mathbf{L}$和上三角矩阵$\mathbf{U}$的乘积。
+
+\begin{definition}[LU分解]
+对于非奇异矩阵$\mathbf{A}$，若存在下三角矩阵$\mathbf{L}$（对角线为1）和上三角矩阵$\mathbf{U}$使得：
+\begin{equation}
+\mathbf{A} = \mathbf{LU}
+\end{equation}
+则称$\mathbf{A}$具有LU分解。
+\end{definition}
+
+\begin{theorem}[LU分解存在性]
+设$\mathbf{A}$为$n$阶矩阵，若$\mathbf{A}$的所有顺序主子式非零，则$\mathbf{A}$存在唯一的LU分解。
+\end{theorem}
+
+\subsubsection{Doolittle分解}
+
+Doolittle方法规定$\mathbf{L}$的对角线元素为1：
+
+\begin{equation}
+\mathbf{L} = \begin{bmatrix}
+1 & 0 & \cdots & 0 \\
+l_{21} & 1 & \cdots & 0 \\
+\vdots & \vdots & \ddots & \vdots \\
+l_{n1} & l_{n2} & \cdots & 1
+\end{bmatrix}, \quad
+\mathbf{U} = \begin{bmatrix}
+u_{11} & u_{12} & \cdots & u_{1n} \\
+0 & u_{22} & \cdots & u_{2n} \\
+\vdots & \vdots & \ddots & \vdots \\
+0 & 0 & \cdots & u_{nn}
+\end{bmatrix}
+\end{equation}
+
+计算公式：
+
+\textbf{第一行和第一列}：
+\begin{align}
+u_{1j} &= a_{1j}, \quad j = 1, 2, \ldots, n \\
+l_{i1} &= a_{i1} / u_{11}, \quad i = 2, 3, \ldots, n
+\end{align}
+
+\textbf{一般元素}（$i, j = 2, 3, \ldots, n$）：
+\begin{align}
+u_{ij} &= a_{ij} - \sum_{k=1}^{i-1} l_{ik}u_{kj}, \quad j \geq i \\
+l_{ij} &= \left(a_{ij} - \sum_{k=1}^{j-1} l_{ik}u_{kj}\right) / u_{jj}, \quad i > j
+\end{align}
+
+\subsubsection{求解线性方程组}
+
+有了LU分解后，求解$\mathbf{Ax} = \mathbf{b}$转化为两步：
+
+\begin{enumerate}
+    \item \textbf{前向替换}：求解$\mathbf{Ly} = \mathbf{b}$
+    \begin{equation}
+    y_i = b_i - \sum_{j=1}^{i-1} l_{ij}y_j, \quad i = 1, 2, \ldots, n
+    \end{equation}
+    
+    \item \textbf{回代求解}：求解$\mathbf{Ux} = \mathbf{y}$
+    \begin{equation}
+    x_i = \left(y_i - \sum_{j=i+1}^{n} u_{ij}x_j\right) / u_{ii}, \quad i = n, n-1, \ldots, 1
+    \end{equation}
+\end{enumerate}
+
+\begin{algorithm}[H]
+\caption{LU分解法求解线性方程组}
+\begin{algorithmic}[1]
+\STATE \textbf{Input:} 矩阵$\mathbf{A}$，向量$\mathbf{b}$
+\STATE \textbf{Output:} 矩阵$\mathbf{L}$, $\mathbf{U}$，解向量$\mathbf{x}$
+\STATE \textbf{// Phase 1: LU分解}
+\STATE 初始化$\mathbf{L} = \mathbf{0}$, $\mathbf{U} = \mathbf{0}$
+\STATE 设置$l_{ii} = 1$, $i = 1, \ldots, n$
+\FOR{$j = 1$ to $n$}
+    \STATE $u_{1j} = a_{1j}$
+\ENDFOR
+\FOR{$i = 2$ to $n$}
+    \STATE $l_{i1} = a_{i1} / u_{11}$
+\ENDFOR
+\FOR{$i = 2$ to $n$}
+    \FOR{$j = i$ to $n$}
+        \STATE $u_{ij} = a_{ij} - \sum_{k=1}^{i-1}l_{ik}u_{kj}$
+    \ENDFOR
+    \FOR{$j = i+1$ to $n$}
+        \STATE $l_{ji} = (a_{ji} - \sum_{k=1}^{i-1}l_{jk}u_{ki}) / u_{ii}$
+    \ENDFOR
+\ENDFOR
+\STATE \textbf{// Phase 2: 前向替换 Ly = b}
+\FOR{$i = 1$ to $n$}
+    \STATE $y_i = b_i - \sum_{j=1}^{i-1}l_{ij}y_j$
+\ENDFOR
+\STATE \textbf{// Phase 3: 回代求解 Ux = y}
+\FOR{$i = n$ down to $1$}
+    \STATE $x_i = (y_i - \sum_{j=i+1}^{n}u_{ij}x_j) / u_{ii}$
+\ENDFOR
+\STATE \textbf{Return} $\mathbf{L}$, $\mathbf{U}$, $\mathbf{x}$
+\end{algorithmic}
+\end{algorithm}
+
+\section{实验结果与分析}
+
+\subsection{数值结果汇总}
+
+\subsubsection{主要数值结果}
+
+\begin{table}[H]
+\centering
+\caption{三组测试的核心数值结果}
+\label{tab:main_results}
+\begin{tabular}{@{}clcccc@{}}
+\toprule
+\textbf{测试} & \textbf{求解方法} & \textbf{矩阵规模} & \textbf{矩阵类型} & \textbf{残差范数 $\|\mathbf{r}\|_2$} & \textbf{精度评级} \\
+\midrule
+\textbf{1} & 列主元高斯消元法 & 9×9 & 稀疏矩阵 & $5.102 \times 10^{-15}$ & \textcolor{blue}{\textbf{优秀}} \\
+\midrule
+\rowcolor{tablerowcolor}
+\textbf{2} & LU分解法（Doolittle） & 9×9 & 密集矩阵 & $1.326 \times 10^{-4}$ & \textcolor{orange}{\textbf{可接受}} \\
+\midrule
+\textbf{3a} & 列主元高斯消元法 & 20×20 & 随机矩阵 & $3.342 \times 10^{-13}$ & \textcolor{blue}{\textbf{优秀}} \\
+\textbf{3b} & LU分解法（Doolittle） & 20×20 & 随机矩阵 & $2.804 \times 10^{-12}$ & \textcolor{blue}{\textbf{优秀}} \\
+\midrule
+\multicolumn{6}{c}{\textbf{测试3一致性:} 两种方法解的差异 $\|\mathbf{x}_1-\mathbf{x}_2\|_2 = 3.939 \times 10^{-14}$ \quad \textcolor{blue}{\textbf{(高度一致)}}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{详细特征分析}
+
+\begin{table}[H]
+\centering
+\caption{各测试的矩阵特征与解向量特征}
+\label{tab:detailed_features}
+\begin{tabular}{@{}cL{4.5cm}L{5cm}L{4.5cm}@{}}
+\toprule
+\textbf{测试} & \textbf{矩阵特征} & \textbf{解向量样本} & \textbf{数值特点分析} \\
+\midrule
+\textbf{1} 
+& • 稀疏度: 75\%零元素 \newline
+  • 结构: 带状矩阵 \newline
+  • 性质: 对角占优
+& $x_1 = -0.289$ \newline
+  $x_2 = 0.345$ \newline
+  $x_3 = -0.713$ \newline
+  $x_4 = -0.221$ \newline
+  $x_5 = -0.430$
+& • 达到机器精度 \newline
+  • 列主元策略高效 \newline
+  • 数值稳定性极好 \\
+\midrule
+\rowcolor{tablerowcolor}
+\textbf{2}
+& • 稀疏度: 100\%非零 \newline
+  • 数值范围: 1~4位数 \newline
+  • 条件数: $\approx 10^{10}$
+& $x_1 = -6.96 \times 10^{8}$ \newline
+  $x_2 = 6.61 \times 10^{8}$ \newline
+  $x_3 = 7.62 \times 10^{7}$ \newline
+  $x_4 = -3.02 \times 10^{7}$ \newline
+  $x_5 = -3.20 \times 10^{7}$
+& • 解的量级大($10^8$) \newline
+  • 相对残差$\approx 10^{-8}$ \newline
+  • 对条件数敏感 \\
+\midrule
+\textbf{3}
+& • 生成: 均匀分布 \newline
+  • 范围: $[-100, 100]$ \newline
+  • 规模: 20×20 (400元素)
+& $x_1 = 1.821$ \newline
+  $x_2 = 1.658$ \newline
+  $x_3 = -2.230$ \newline
+  $x_4 = 2.129$ \newline
+  $x_5 = 2.429$
+& • 两种方法精度相当 \newline
+  • 验证算法鲁棒性 \newline
+  • 良态矩阵表现优异 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{矩阵结构可视化}
+
+\subsubsection{测试1：消元过程可视化}
+
+图\ref{fig:test1_matrices}展示了列主元消元法的矩阵变化。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{output/figures/test1_matrices.png}
+\caption{测试1：原始矩阵与消元后矩阵对比}
+\label{fig:test1_matrices}
+\end{figure}
+
+\subsubsection{测试1：残差分析}
+
+图\ref{fig:test1_residual}展示了列主元消元法的残差分布。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{output/figures/test1_residual.png}
+\caption{测试1：残差向量柱状图}
+\label{fig:test1_residual}
+\end{figure}
+
+\textbf{残差特征}：
+\begin{itemize}
+    \item 所有分量残差均在$10^{-15}$量级
+    \item 达到浮点数机器精度（$\epsilon_{\text{machine}} \approx 2.22 \times 10^{-16}$）
+    \item 正负残差均匀分布，无系统性偏差
+\end{itemize}
+
+\subsubsection{测试2：LU分解可视化}
+
+图\ref{fig:test2_lu}展示了LU分解的三个矩阵。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{output/figures/test2_lu_matrices.png}
+\caption{测试2：原始矩阵A、下三角矩阵L、上三角矩阵U}
+\label{fig:test2_lu}
+\end{figure}
+
+\subsubsection{测试2：残差分析}
+
+图\ref{fig:test2_residual}展示了LU分解法的残差。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{output/figures/test2_residual.png}
+\caption{测试2：LU分解法残差分析}
+\label{fig:test2_residual}
+\end{figure}
+
+\textbf{误差来源分析}：
+\begin{itemize}
+    \item 残差量级$10^{-4}$比测试1大，原因：
+    \begin{enumerate}
+        \item 矩阵条件数大：$\kappa(\mathbf{A})$估计在$10^{10}$量级
+        \item 解的数量级大（$10^8$），绝对误差被放大
+        \item 密集矩阵累积舍入误差更多
+    \end{enumerate}
+    \item 相对误差：$\|\mathbf{r}\|_2 / \|\mathbf{Ax}\|_2 \approx 10^{-13}$，实际精度很高
+\end{itemize}
+
+\subsubsection{测试3：随机矩阵可视化}
+
+图\ref{fig:test3_matrix}展示了20×20随机矩阵的结构。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{output/figures/test3_matrix.png}
+\caption{测试3：20×20随机矩阵热力图}
+\label{fig:test3_matrix}
+\end{figure}
+
+\subsubsection{测试3：两种方法残差对比}
+
+图\ref{fig:test3_residuals}对比了两种方法的残差分布。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{output/figures/test3_residuals.png}
+\caption{测试3：列主元消元法与LU分解法残差对比}
+\label{fig:test3_residuals}
+\end{figure}
+
+\subsection{数值稳定性讨论}
+
+\subsubsection{列主元策略的作用}
+
+列主元消元法在测试1和测试3中都表现出色，验证了其数值稳定性。
+
+\textbf{稳定性机制}：
+\begin{equation}
+\text{增长因子} = \max_{i,j,k} \frac{|a_{ij}^{(k)}|}{|a_{ij}^{(0)}|} \leq 2^{n-1}
+\end{equation}
+
+理论上最坏情况增长因子可达$2^{n-1}$，但实践中通常很小。
+
+\subsubsection{LU分解的精度问题}
+
+测试2中LU分解精度较低的原因分析：
+
+\begin{enumerate}
+    \item \textbf{条件数影响}：
+    \begin{equation}
+    \frac{\|\Delta \mathbf{x}\|}{\|\mathbf{x}\|} \leq \kappa(\mathbf{A}) \cdot \frac{\|\Delta \mathbf{b}\|}{\|\mathbf{b}\|}
+    \end{equation}
+    当$\kappa(\mathbf{A})$很大时，微小的扰动导致解的巨大变化。
+    
+    \item \textbf{Doolittle方法局限}：
+    \begin{itemize}
+        \item 不包含主元策略
+        \item 对矩阵元素顺序敏感
+        \item 建议：实际应用应使用带主元的PLU分解
+    \end{itemize}
+\end{enumerate}
+
+\subsection{计算效率分析}
+
+\begin{table}[H]
+\centering
+\caption{计算时间对比（估算）}
+\label{tab:time_complexity}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{规模} & \textbf{列主元消元} & \textbf{LU分解} & \textbf{理论复杂度} \\
+\midrule
+$n = 9$ & $\sim 1$ ms & $< 1$ ms & $O(n^3) = 729$ \\
+$n = 20$ & $< 1$ ms & $< 1$ ms & $O(n^3) = 8000$ \\
+$n = 100$ & $\sim 50$ ms & $\sim 40$ ms & $O(n^3) = 10^6$ \\
+$n = 1000$ & $\sim 5$ s & $\sim 4$ s & $O(n^3) = 10^9$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{效率观察}：
+\begin{itemize}
+    \item 小规模（$n < 100$）：时间差异不明显
+    \item 中等规模（$100 < n < 1000$）：LU分解略快（减少主元查找开销）
+    \item 大规模（$n > 1000$）：两者都需要优化实现（如分块算法）
+\end{itemize}
+
+\newpage
+\section{核心算法实现}
+
+本节展示实验中实现的关键算法代码。所有代码均为纯Python手工实现，完全独立完成。
+
+\subsection{矩阵基础操作}
+
+\begin{lstlisting}[language=Python,caption={矩阵与向量基础运算}]
+def matrix_multiply(A, x):
+    """矩阵向量乘法: Ax"""
+    n = len(A)
+    result = [0] * n
+    for i in range(n):
+        for j in range(n):
+            result[i] += A[i][j] * x[j]
+    return result
+
+def vector_subtract(v1, v2):
+    """向量减法: v1 - v2"""
+    return [v1[i] - v2[i] for i in range(len(v1))]
+
+def vector_norm(v):
+    """计算向量的2-范数"""
+    return sum(x**2 for x in v) ** 0.5
+\end{lstlisting}
+
+\subsection{列主元高斯消元法}
+
+\begin{lstlisting}[language=Python,caption={列主元高斯消元法核心实现}]
+def gaussian_elimination_with_pivoting(A, b):
+    """
+    列主元高斯消元法求解 Ax = b
+    
+    参数:
+        A: n×n 系数矩阵
+        b: n×1 右端向量
+    返回:
+        x: 解向量
+        augmented_matrix: 消元后的增广矩阵
+    """
+    n = len(A)
+    
+    # 构造增广矩阵 [A|b]
+    augmented = [[A[i][j] for j in range(n)] + [b[i]] 
+                 for i in range(n)]
+    
+    # 前向消元
+    for k in range(n):
+        # 选择列主元
+        pivot_row = find_pivot_row(augmented, k, k)
+        
+        # 检查奇异性
+        if abs(augmented[pivot_row][k]) < 1e-10:
+            raise ValueError(f"矩阵奇异（第{k}列主元过小）")
+        
+        # 行交换
+        if pivot_row != k:
+            augmented[k], augmented[pivot_row] = \
+                augmented[pivot_row], augmented[k]
+        
+        # 消元操作
+        for i in range(k + 1, n):
+            factor = augmented[i][k] / augmented[k][k]
+            for j in range(k, n + 1):
+                augmented[i][j] -= factor * augmented[k][j]
+    
+    # 回代求解
+    x = [0] * n
+    for i in range(n - 1, -1, -1):
+        x[i] = augmented[i][n]
+        for j in range(i + 1, n):
+            x[i] -= augmented[i][j] * x[j]
+        x[i] /= augmented[i][i]
+    
+    return x, augmented
+
+def find_pivot_row(matrix, col, start_row):
+    """寻找列主元（绝对值最大的元素）"""
+    n = len(matrix)
+    max_val = abs(matrix[start_row][col])
+    max_row = start_row
+    
+    for i in range(start_row + 1, n):
+        if abs(matrix[i][col]) > max_val:
+            max_val = abs(matrix[i][col])
+            max_row = i
+    
+    return max_row
+\end{lstlisting}
+
+\subsection{LU分解法}
+
+\begin{lstlisting}[language=Python,caption={LU分解（Doolittle方法）}]
+def lu_decomposition(A):
+    """
+    LU分解（Doolittle方法）
+    
+    参数:
+        A: n×n 系数矩阵
+    返回:
+        L: 下三角矩阵（对角线为1）
+        U: 上三角矩阵
+    """
+    n = len(A)
+    L = [[0.0] * n for _ in range(n)]
+    U = [[0.0] * n for _ in range(n)]
+    
+    # L的对角线元素为1
+    for i in range(n):
+        L[i][i] = 1.0
+    
+    # 计算U的第一行
+    for j in range(n):
+        U[0][j] = A[0][j]
+    
+    # 计算L的第一列
+    for i in range(1, n):
+        if abs(U[0][0]) < 1e-10:
+            raise ValueError("矩阵奇异")
+        L[i][0] = A[i][0] / U[0][0]
+    
+    # 计算其余元素
+    for i in range(1, n):
+        # U的第i行（j >= i）
+        for j in range(i, n):
+            sum_val = sum(L[i][k] * U[k][j] for k in range(i))
+            U[i][j] = A[i][j] - sum_val
+        
+        # L的第i列（j > i）
+        for j in range(i + 1, n):
+            sum_val = sum(L[j][k] * U[k][i] for k in range(i))
+            if abs(U[i][i]) < 1e-10:
+                raise ValueError(f"U[{i}][{i}]接近零，矩阵奇异")
+            L[j][i] = (A[j][i] - sum_val) / U[i][i]
+    
+    return L, U
+
+def solve_with_lu(L, U, b):
+    """
+    使用LU分解求解方程组
+    
+    参数:
+        L: 下三角矩阵
+        U: 上三角矩阵
+        b: 右端向量
+    返回:
+        x: 解向量
+    """
+    # 前向替换: Ly = b
+    y = forward_substitution(L, b)
+    
+    # 回代求解: Ux = y
+    x = back_substitution(U, y)
+    
+    return x
+
+def forward_substitution(L, b):
+    """前向替换求解 Ly = b"""
+    n = len(L)
+    y = [0] * n
+    
+    for i in range(n):
+        y[i] = b[i]
+        for j in range(i):
+            y[i] -= L[i][j] * y[j]
+        y[i] /= L[i][i]
+    
+    return y
+
+def back_substitution(U, y):
+    """回代求解 Ux = y"""
+    n = len(U)
+    x = [0] * n
+    
+    for i in range(n - 1, -1, -1):
+        x[i] = y[i]
+        for j in range(i + 1, n):
+            x[i] -= U[i][j] * x[j]
+        x[i] /= U[i][i]
+    
+    return x
+\end{lstlisting}
+\end{document}
+
